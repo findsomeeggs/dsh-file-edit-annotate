@@ -1,6 +1,6 @@
 {
   "name": "dsh-page-annotator",
-  "version": "1.0.0",
+  "version": "1.3.0",
   "description": "Reads any HTML file from the session workspace into a right-sidebar panel, lets you select text and write annotations, and sends the whole set as one message into the current conversation.",
   "type": "module",
   "license": "MIT",

@@ -1,23 +1,27 @@
 /**
  * Browser half of the page annotator.
  *
- * One `sidebar.right.pane.tab` page type: it reads a single workspace HTML file
- * through the existing `workspaceFiles` Remote, draws it in a script-free
- * same-origin iframe, lets the reader select a passage and attach a remark, and
- * sends the accumulated remarks as one message into the current conversation
- * through that session's `conversation` service. Remarks stay in this page's
- * session store and are never written back to the file.
+ * One `sidebar.right.pane.tab` page type, reachable from the sidebar's "Start"
+ * guide. It reads a single workspace HTML file through the existing
+ * `workspaceFiles` Remote, draws it in a script-free same-origin iframe, lets the
+ * reader select a passage and attach a remark, and sends the accumulated remarks
+ * as one message into the current conversation through that session's
+ * `conversation` service. Remarks stay in this page's session store and are never
+ * written back to the file.
+ *
+ * The tab is never opened on its own: switching Sessions opens nothing, and no
+ * page is read until the reader presses "Read".
  */
 window.__ModuleLoader__.load({
-  id: 'dsh-page-annotator',
+  id: "dsh-page-annotator",
   factory(require) {
     const React = require('react')
     const { defineStore } = require('@deepseek-ai/dsh-client-store')
 
     const h = React.createElement
 
-    /** This package's reserved name, which is also this bundle's factory id. */
-    const PKG = 'dsh-page-annotator'
+    /** This package's reserved name. */
+    const PKG = "dsh-page-annotator"
     /** This plugin's copy namespace. */
     const NS = 'pageAnnotator'
     /** The tab type's kind; this plugin owns it. */
@@ -26,6 +30,15 @@ window.__ModuleLoader__.load({
     const TAB_ID = PKG + '/annotator'
     /** Browser-storage key for the last opened page path. */
     const PATH_KEY = 'dsh.page-annotator.path.v1'
+    /**
+     * Browser-storage marker for the one-time migration away from the old build
+     * that opened this tab beside every Session.
+     */
+    const MIGRATED_KEY = 'dsh.page-annotator.manual-open.v2'
+    /** The DSH file-resource prefix; clicking a file in the chat opens these. */
+    const FILE_PREFIX = 'dsh-resource://file/'
+    /** The address every tab of this kind gets when it is opened from the guide. */
+    const PAGE_ADDRESS = 'sidebar://' + TAB_KIND
 
     /** The last opened page path kept in this browser, if any. */
     function storedPath() {
@@ -44,20 +57,91 @@ window.__ModuleLoader__.load({
       return index < 0 ? trimmed : trimmed.slice(index + 1)
     }
 
+    /** The last path segment of a file-resource address, decoded. */
+    function addressFileName(address) {
+      const clean = address.split(/[?#]/)[0].replace(/[\\/]+$/, '')
+      const segment = clean.slice(clean.lastIndexOf('/') + 1)
+      try { return decodeURIComponent(segment) } catch { return segment }
+    }
+
+    /** Files this page can draw: HTML as-is, Markdown and plain text as text. */
+    const TEXT_PATH = /\.(md|markdown|txt|text|log)$/i
+
+    /** Whether this path is a file this page can preview. */
+    function isSupportedPath(path) {
+      return /\.html?$/i.test(path) || TEXT_PATH.test(path)
+    }
+
+    /** Escape text so it can be shown verbatim inside a generated document. */
+    function escapeHtml(text) {
+      return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    }
+
+    /**
+     * Wrap a Markdown or plain-text file into a minimal document: the original
+     * text stays selectable verbatim, which is what an annotation quotes.
+     * @param text - the file's UTF-8 contents.
+     */
+    function textDocument(text) {
+      return '<!doctype html><meta charset="utf-8"><style>'
+        + 'html,body{margin:0;background:#ffffff;}'
+        + 'body{padding:14px 16px;color:#1f2328;font:13px/1.75 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;'
+        + 'white-space:pre-wrap;overflow-wrap:anywhere;}'
+        + '</style><body>' + escapeHtml(text) + '</body>'
+    }
+
+    /**
+     * Split a `dsh-resource://file/session/<id>/<path>` address into its Session
+     * and workspace path. Absolute-scope addresses are accepted too.
+     * @param address - the tab's contentId.
+     */
+    function parseFileAddress(address) {
+      try {
+        if (typeof address !== 'string' || !address.startsWith(FILE_PREFIX)) return undefined
+        const end = address.search(/[?#]/)
+        const [scope, ...rest] = address.slice(FILE_PREFIX.length, end === -1 ? undefined : end).split('/')
+        if (scope === 'session') {
+          const [id, ...segments] = rest
+          if (id === undefined || id === '' || segments.length === 0) return undefined
+          return { scope, sessionId: decodeURIComponent(id), path: segments.map(decodeURIComponent).join('/') }
+        }
+        if (scope === 'absolute') {
+          const unc = rest[0] === '' && rest.length > 1
+          const segments = (unc ? rest.slice(1) : rest).map(decodeURIComponent)
+          if (segments.length === 0 || segments[0] === '') return undefined
+          if (unc) return { scope, path: '//' + segments.join('/') }
+          return { scope, path: segments.join('/') }
+        }
+        return undefined
+      } catch (_malformed) {
+        return undefined
+      }
+    }
+
+    /** Keep a numeric value inside both ends of a range. */
+    function clamp(value, min, max) {
+      return Math.min(Math.max(value, min), max)
+    }
+
     const zh = {
       'tab.title': '页面批注',
+      'tab.guide': '把工作区里的 HTML 页面放在右栏，选中文字写批注，再一起发回对话。',
       'frame.title': '页面正文',
+      'kind.text': 'Markdown / 文本文件按原文显示，方便引用原句。',
       'path.label': '页面路径',
-      'path.placeholder': '工作区里的 HTML 路径，例如 /root/社媒/公众号/bf_agent_wechat.html',
+      'path.placeholder': '工作区里的 HTML 路径，例如 /root/General/report.html',
       'path.load': '读取',
       'path.none': '未选择页面',
-      'status.empty': '还没有打开页面。',
-      'status.emptyDetail': '在上面输入工作区里的 HTML 路径，然后点「读取」。',
+      'status.empty': '还没有读取页面。',
+      'status.emptyDetail': '在对话里点 HTML 文件会直接打开这一页；也可以在上面填入工作区里的 HTML 路径，点「读取」。切换会话不会自动打开页面。',
       'head.reload': '重新读取',
       'status.loading': '正在读取页面……',
       'status.failed': '无法读取页面文件。',
-      'status.detail': '请确认工作区中仍存在该文件，然后重新读取。',
+      'status.detail': '路径必须在当前会话的工作区内，并且文件仍然存在。',
       'status.retry': '重新读取',
+      'status.timeout': '读取超时：文件服务没有响应。',
+      'status.workspaceHint': '当前会话的工作区：{path}',
+      'status.notUtf8': '这个文件不是 UTF-8 文本，无法按 HTML 预览。',
       'notes.title': '批注',
       'notes.empty': '在页面里选中一段文字，即可添加批注。',
       'notes.sendIdle': '发送到当前对话',
@@ -68,6 +152,7 @@ window.__ModuleLoader__.load({
       'popover.aria': '批注内容',
       'popover.cancel': '取消',
       'popover.add': '添加',
+      'frame.linkBlocked': '预览里不跟随链接跳转；要在浏览器里打开，请用地址栏直接打开这个 HTML。',
       'message.header': '页面批注（共 {count} 条），针对文件：{path}',
       'message.item': '{index}. 原文片段：{quote}',
       'message.comment': '批注：{comment}',
@@ -75,18 +160,23 @@ window.__ModuleLoader__.load({
 
     const en = {
       'tab.title': 'Page annotator',
+      'tab.guide': 'Open a workspace HTML page beside the chat, select passages to annotate, then send the group back to the conversation.',
       'frame.title': 'Page content',
+      'kind.text': 'Markdown and text files are shown verbatim so quoted passages stay exact.',
       'path.label': 'Page path',
       'path.placeholder': 'An HTML path inside the workspace, e.g. /root/work/article.html',
       'path.load': 'Read',
       'path.none': 'No page selected',
       'status.empty': 'No page is open yet.',
-      'status.emptyDetail': 'Enter an HTML path from the workspace above, then click Read.',
+      'status.emptyDetail': 'Clicking an HTML file in the chat opens it here; you can also enter an HTML path above and press Read. Switching Sessions opens nothing on its own.',
       'head.reload': 'Read again',
       'status.loading': 'Reading the page…',
       'status.failed': 'The page file could not be read.',
-      'status.detail': 'Check that the file is still in the workspace, then read it again.',
+      'status.detail': 'The path must be inside this Session\'s workspace and the file must still exist.',
       'status.retry': 'Read again',
+      'status.timeout': 'Read timed out: the file service did not answer.',
+      'status.workspaceHint': 'This Session\'s workspace: {path}',
+      'status.notUtf8': 'This file is not UTF-8 text, so it cannot be previewed as HTML.',
       'notes.title': 'Annotations',
       'notes.empty': 'Select a passage in the page to add an annotation.',
       'notes.sendIdle': 'Send to the conversation',
@@ -97,6 +187,7 @@ window.__ModuleLoader__.load({
       'popover.aria': 'Annotation',
       'popover.cancel': 'Cancel',
       'popover.add': 'Add',
+      'frame.linkBlocked': 'Links are not followed inside the preview; open the HTML address directly in a browser instead.',
       'message.header': 'Page annotations ({count}) for the file: {path}',
       'message.item': '{index}. Original passage: {quote}',
       'message.comment': 'Annotation: {comment}',
@@ -114,11 +205,12 @@ window.__ModuleLoader__.load({
 .pa-path { overflow: hidden; font-family: var(--ds-font-family-code); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; text-overflow: ellipsis; }
 .pa-icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--dsw-radius-sm); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer; }
 .pa-icon:hover { background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary); }
+.pa-notice { flex: none; margin: 0; padding: 6px 10px; border-bottom: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); }
 .pa-preview { position: relative; flex: 1 1 auto; min-height: 120px; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
 .pa-frame { display: block; width: 100%; height: 100%; border: 0; background: #ffffff; }
 .pa-status { position: absolute; inset: 0; display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; padding: 16px; text-align: center; background: var(--dsw-alias-bg-base); }
 .pa-status-text { font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
-.pa-status-detail { font-size: 11px; line-height: 17px; color: var(--dsw-alias-label-tertiary); }
+.pa-status-detail { font-size: 11px; line-height: 17px; color: var(--dsw-alias-label-tertiary); overflow-wrap: anywhere; }
 .pa-notes { display: flex; flex: none; flex-direction: column; max-height: 45%; min-height: 0; border-top: 1px solid var(--dsw-alias-border-l2); }
 .pa-notes-head { display: flex; flex: none; align-items: center; justify-content: space-between; padding: 8px 10px 4px; font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-secondary); }
 .pa-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: 0 10px 8px; }
@@ -144,6 +236,15 @@ window.__ModuleLoader__.load({
 .pa-title-icon { display: inline-flex; align-items: center; margin-right: 6px; color: var(--dsw-alias-label-secondary); }
 `
 
+    /**
+     * Styles injected inside the preview's own document: exported pages often ship
+     * `user-select: none`, which would make every passage impossible to select.
+     */
+    const PAGE_CSS = `
+html, body, body * { -webkit-user-select: text !important; user-select: text !important; }
+a[href] { cursor: default; }
+`
+
     /** The file document with a remark line: the tab's chip glyph. */
     function NoteGlyph({ size = 16 }) {
       return h('svg', { width: size, height: size, viewBox: '0 0 16 16', fill: 'none', 'aria-hidden': 'true' },
@@ -160,11 +261,6 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M3.54 9.9A5 5 0 0 0 12.46 9.9', stroke: 'currentColor', strokeLinecap: 'round' }),
         h('path', { d: 'M3.54 13.3v-3.4h3.4', stroke: 'currentColor', strokeLinecap: 'round' }),
       )
-    }
-
-    /** Keep a numeric value inside both ends of a range. */
-    function clamp(value, min, max) {
-      return Math.min(Math.max(value, min), max)
     }
 
     /**
@@ -245,15 +341,20 @@ window.__ModuleLoader__.load({
       const quote = selection.toString().replace(/\s+/g, ' ').trim()
       if (quote === '') return undefined
       if (wrap === null || wrap === undefined) return undefined
-      const rect = selection.getRangeAt(0).getBoundingClientRect()
+      const range = selection.getRangeAt(0)
+      const rect = range.getBoundingClientRect()
+      // A selection that only covers a click can measure as an empty box.
+      const first = typeof range.getClientRects === 'function' ? range.getClientRects()[0] : undefined
+      const box = rect.width > 0 || rect.height > 0 ? rect : first
+      if (box === undefined || (box.width === 0 && box.height === 0)) return undefined
       const frameRect = frame.getBoundingClientRect()
       const wrapRect = wrap.getBoundingClientRect()
       const width = Math.min(320, Math.max(180, Math.round(wrapRect.width - 16)))
-      const left = clamp(frameRect.left - wrapRect.left + rect.left, 8, Math.max(8, wrapRect.width - width - 8))
+      const left = clamp(frameRect.left - wrapRect.left + box.left, 8, Math.max(8, wrapRect.width - width - 8))
       // The composer's height is estimated: place it under the passage, or above it when it would overflow.
       const ESTIMATED = 150
-      const below = frameRect.top - wrapRect.top + rect.bottom + 6
-      const above = frameRect.top - wrapRect.top + rect.top - ESTIMATED - 6
+      const below = frameRect.top - wrapRect.top + box.bottom + 6
+      const above = frameRect.top - wrapRect.top + box.top - ESTIMATED - 6
       const top = below + ESTIMATED <= wrapRect.height ? below : Math.max(8, above)
       return { quote, left, top, width }
     }
@@ -294,13 +395,18 @@ window.__ModuleLoader__.load({
       const wrapRef = React.useRef(null)
       const frameRef = React.useRef(null)
       const detachRef = React.useRef(undefined)
-      const loadedRef = React.useRef(state !== undefined && state.html !== undefined)
+      const attachedDocRef = React.useRef(undefined)
+      const noticeTimerRef = React.useRef(0)
+      /** The file this tab was opened for, when it came from a chat file click. */
+      const source = React.useMemo(() => parseFileAddress(tab.contentId), [tab.contentId])
+      const sourceKeyRef = React.useRef(undefined)
       const [composer, setComposer] = React.useState(undefined)
       const [draft, setDraft] = React.useState('')
       const [sandboxed, setSandboxed] = React.useState(true)
-      const [pathDraft, setPathDraft] = React.useState(view.path ?? '')
+      const [notice, setNotice] = React.useState(undefined)
+      const [pathDraft, setPathDraft] = React.useState(source === undefined ? (view.path ?? '') : source.path)
 
-      const request = React.useCallback((nextPath) => {
+      const request = React.useCallback((nextPath, explicitSessionId) => {
         const path = (typeof nextPath === 'string' ? nextPath : (view.path || pathDraft)).trim()
         if (path === '') {
           actions.readFailed(tab.id, 'empty-path')
@@ -308,26 +414,66 @@ window.__ModuleLoader__.load({
         }
         rememberPath(path)
         setPathDraft(path)
+        setComposer(undefined)
+        setDraft('')
         let live = true
         actions.reading(tab.id, path)
-        void readSource(tab.signal, path).then((result) => {
+        // A silent read would leave the page "loading" forever; report it instead.
+        const timer = window.setTimeout(() => {
           if (!live) return
-          if (result.ok) actions.read(tab.id, result.html)
-          else actions.readFailed(tab.id, result.failure ?? 'unknown')
+          live = false
+          actions.readFailed(tab.id, 'timeout')
+        }, 12000)
+        const settle = (failure) => {
+          window.clearTimeout(timer)
+          if (!live) return
+          live = false
+          if (failure === undefined) return
+          actions.readFailed(tab.id, failure)
+        }
+        void readSource(tab.signal, path, explicitSessionId).then((result) => {
+          if (result.ok) {
+            window.clearTimeout(timer)
+            if (!live) return
+            live = false
+            actions.read(tab.id, result.html)
+            return
+          }
+          settle(result.failure ?? 'unknown')
         }, (error) => {
           // A read cancelled by the tab's own end has no page left to report to.
-          if (!live || (error && error.name === 'AbortError')) return
-          actions.readFailed(tab.id, String((error && error.message) || error))
+          if (error && error.name === 'AbortError') { window.clearTimeout(timer); return }
+          settle(String((error && error.message) || error))
         })
-        return () => { live = false }
+        return () => { live = false; window.clearTimeout(timer) }
       }, [actions, readSource, tab.id, tab.signal, view.path, pathDraft])
 
+      const flashNotice = React.useCallback((text) => {
+        setNotice(text)
+        if (noticeTimerRef.current !== 0) window.clearTimeout(noticeTimerRef.current)
+        noticeTimerRef.current = window.setTimeout(() => {
+          noticeTimerRef.current = 0
+          setNotice(undefined)
+        }, 4000)
+      }, [])
+
+      // When the tab exists for one file (a chat file click opened it), read that
+      // file once. A guide-opened tab has no source and reads nothing until asked.
       React.useEffect(() => {
-        const loaded = loadedRef.current
-        loadedRef.current = true
-        if (loaded) return undefined
-        if ((view.path ?? '').trim() === '') return undefined
-        return request(view.path)
+        if (source === undefined) return undefined
+        const key = source.sessionId + ':' + source.path
+        if (sourceKeyRef.current === key) return undefined
+        sourceKeyRef.current = key
+        if (state !== undefined && state.html !== undefined && state.path === source.path) return undefined
+        // Fire and forget: a store update from this read must not cancel it, and
+        // the source key stops the effect from asking twice.
+        request(source.path, source.sessionId)
+        return undefined
+      }, [source, state, request])
+
+      React.useEffect(() => () => {
+        if (noticeTimerRef.current !== 0) window.clearTimeout(noticeTimerRef.current)
+        noticeTimerRef.current = 0
       }, [])
 
       // End this tab's bucket when its record disappears.
@@ -342,43 +488,105 @@ window.__ModuleLoader__.load({
       }, [actions, tab.id, tab.signal])
 
       // Watch the preview document for selections; the page inside is script-free,
-      // so this frame's document is the only listener source.
+      // so this frame's document is the only listener source. Selection changes are
+      // debounced, and a pointer release always re-evaluates so a click on empty
+      // space closes the composer instead of leaving it behind.
       const attach = React.useCallback((frame, force) => {
-        if (detachRef.current !== undefined) {
-          if (!force) return
-          detachRef.current()
-        }
-        const doc = frame.contentDocument
+        if (frame === null || frame === undefined) return
+        let doc
+        try { doc = frame.contentDocument } catch (_refused) { doc = null }
         if (doc === null) {
           // A host that refuses same-origin access still needs selectable content.
           setSandboxed(current => current ? false : current)
           return
         }
-        const onSelection = () => {
-          const measured = measureSelection(doc, frame, wrapRef.current)
-          if (measured === undefined) {
-            setComposer(undefined)
-            setDraft('')
-            return
-          }
-          setComposer(measured)
+        if (detachRef.current !== undefined) {
+          if (!force && attachedDocRef.current === doc) return
+          detachRef.current()
         }
-        doc.addEventListener('mouseup', onSelection)
-        doc.addEventListener('keyup', onSelection)
+        if (doc.querySelector('style[data-page-annotator]') === null) {
+          try {
+            const style = doc.createElement('style')
+            style.setAttribute('data-page-annotator', '')
+            style.textContent = PAGE_CSS
+            ;(doc.head ?? doc.documentElement).appendChild(style)
+          } catch (_noHead) { /* the document may still be parsing */ }
+        }
+        const pop = () => {
+          const measured = measureSelection(doc, frame, wrapRef.current)
+          if (measured === undefined) return false
+          setComposer(measured)
+          return true
+        }
+        const close = () => {
+          setComposer(undefined)
+          setDraft('')
+        }
+        const evaluate = () => {
+          if (!pop()) close()
+        }
+        let settle = 0
+        const onPointerUp = () => {
+          if (settle !== 0) { window.clearTimeout(settle); settle = 0 }
+          evaluate()
+        }
+        const onKeyUp = () => { evaluate() }
+        const onSelectionChange = () => {
+          if (settle !== 0) window.clearTimeout(settle)
+          settle = window.setTimeout(() => {
+            settle = 0
+            const selection = doc.getSelection()
+            if (selection !== null && selection.rangeCount > 0 && !selection.isCollapsed) pop()
+          }, 160)
+        }
+        // A script-free page can still navigate its own frame when a link is
+        // clicked; keeping the document in place keeps selectability alive.
+        const onClick = (event) => {
+          const target = event.target
+          const anchor = target !== null && target !== undefined && typeof target.closest === 'function'
+            ? target.closest('a[href]') : null
+          if (anchor === null || anchor === undefined) return
+          event.preventDefault()
+          event.stopPropagation()
+          flashNotice(t('frame.linkBlocked'))
+        }
+        doc.addEventListener('pointerup', onPointerUp)
+        doc.addEventListener('mouseup', onPointerUp)
+        doc.addEventListener('keyup', onKeyUp)
+        doc.addEventListener('selectionchange', onSelectionChange)
+        doc.addEventListener('click', onClick, true)
+        attachedDocRef.current = doc
         detachRef.current = () => {
-          doc.removeEventListener('mouseup', onSelection)
-          doc.removeEventListener('keyup', onSelection)
+          if (settle !== 0) window.clearTimeout(settle)
+          settle = 0
+          doc.removeEventListener('pointerup', onPointerUp)
+          doc.removeEventListener('mouseup', onPointerUp)
+          doc.removeEventListener('keyup', onKeyUp)
+          doc.removeEventListener('selectionchange', onSelectionChange)
+          doc.removeEventListener('click', onClick, true)
+          attachedDocRef.current = undefined
           detachRef.current = undefined
         }
-      }, [])
+      }, [flashNotice, t])
 
+      // Re-attach whenever a new document has been drawn, and poll briefly in case
+      // the frame's load callback lands on a document created later.
       React.useEffect(() => {
-        const frame = frameRef.current
-        if (frame !== null && frame.contentDocument !== null && frame.contentDocument.readyState === 'complete') attach(frame, false)
+        if (view.status !== 'ready') return undefined
+        let timer = 0
+        let tries = 0
+        const tick = () => {
+          const frame = frameRef.current
+          if (frame !== null && frame !== undefined) attach(frame, false)
+          tries += 1
+          if (tries < 20) timer = window.setTimeout(tick, 250)
+        }
+        tick()
         return () => {
+          if (timer !== 0) window.clearTimeout(timer)
           if (detachRef.current !== undefined) detachRef.current()
         }
-      }, [view.html, sandboxed, attach])
+      }, [view.status, view.html, sandboxed, attach])
 
       const closeComposer = () => {
         setDraft('')
@@ -429,6 +637,8 @@ window.__ModuleLoader__.load({
             'aria-label': t('head.reload'), onClick: () => { request(view.path) },
           }, h(RefreshGlyph, null)),
         ),
+        TEXT_PATH.test(view.path === '' ? '' : view.path) && h('p', { className: 'pa-notice' }, t('kind.text')),
+        notice !== undefined && h('p', { className: 'pa-notice', role: 'status' }, notice),
         h('div', { className: 'pa-bar' },
           h('input', {
             className: 'pa-input',
@@ -460,6 +670,11 @@ window.__ModuleLoader__.load({
                 : t('status.failed')),
             (view.status === 'idle' || view.failure === 'empty-path') && h('span', { className: 'pa-status-detail' }, t('status.emptyDetail')),
             view.status === 'failed' && view.failure !== 'empty-path' && h('span', { className: 'pa-status-detail' }, t('status.detail')),
+            view.status === 'failed' && view.failure === 'not-utf8' && h('span', { className: 'pa-status-detail' }, t('status.notUtf8')),
+            view.status === 'failed' && view.failure === 'timeout' && h('span', { className: 'pa-status-detail' }, t('status.timeout')),
+            view.status === 'failed' && view.failure !== 'empty-path' && view.failure !== 'not-utf8' && h('span', {
+              className: 'pa-status-detail', 'aria-label': 'failure',
+            }, String(view.failure)),
             view.status === 'failed' && view.failure !== 'empty-path' && h('button', {
               type: 'button', className: 'pa-btn', onClick: () => { request(view.path) },
             }, t('status.retry')),
@@ -531,10 +746,13 @@ window.__ModuleLoader__.load({
      */
     function createFace(ctx, sessionId) {
       return {
-        readSource: (signal, path) => ctx.remote.workspaceFiles.readBytes(sessionId, path, {}, signal).then((result) => {
+        readSource: (signal, path, explicitSessionId) => ctx.remote.workspaceFiles.readBytes(
+          typeof explicitSessionId === 'string' ? explicitSessionId : sessionId, path, {}, signal,
+        ).then((result) => {
           if (!result.ok) return { ok: false, failure: result.error.message }
           try {
-            return { ok: true, html: new TextDecoder('utf-8', { fatal: true }).decode(result.value.data) }
+            const text = new TextDecoder('utf-8', { fatal: true }).decode(result.value.data)
+            return { ok: true, html: TEXT_PATH.test(path) ? textDocument(text) : text }
           } catch (_decodeFailure) {
             return { ok: false, failure: 'not-utf8' }
           }
@@ -561,7 +779,17 @@ window.__ModuleLoader__.load({
           id: TAB_ID,
           kind: TAB_KIND,
           priority: 'extension',
-          title: () => t('tab.title'),
+          title: address => address === PAGE_ADDRESS ? t('tab.title') : addressFileName(address),
+          // Clicking an HTML file anywhere in the chat (or the file browser) opens
+          // this page for it, so the reader can annotate it without typing a path.
+          patterns: [FILE_PREFIX + '[\\s\\S]+'],
+          canOpen: address => {
+            const parsed = parseFileAddress(address)
+            return parsed !== undefined && isSupportedPath(parsed.path)
+          },
+          // A tab opened from the Start guide still works: it starts empty and
+          // accepts any workspace HTML path the reader types.
+          guide: [{ id: 'page-annotator', title: () => t('tab.title'), description: () => t('tab.guide') }],
         }), 'page-annotator: tab type')
         ctx.effect(() => ctx.slots.inject('sidebar.right.pane.tab', () => ctx.slots.register({
           name: 'sidebar.right.pane.tab',
@@ -575,45 +803,31 @@ window.__ModuleLoader__.load({
           key: TAB_ID,
           locale: NS,
         }, AnnotatorTitle)), 'page-annotator: tab title')
-        // Follow the on-screen Session: show this page beside it, once per Session,
-        // and retry briefly because the arriving Session's surface is minted in the
-        // render that follows this notification.
+        // One-time cleanup: builds before this version opened their tab beside
+        // every Session, so those tabs are still stored in each Session's layout.
+        // Drop them once in this browser; from now on the tab is opened by hand.
         ctx.effect(() => {
-          const hasFrames = typeof requestAnimationFrame === 'function'
-          // Called detached from `window`, these browser globals throw, so they stay wrapped.
-          const later = hasFrames ? (callback => requestAnimationFrame(callback)) : (callback => setTimeout(callback, 16))
-          const cancel = hasFrames ? (handle => cancelAnimationFrame(handle)) : (handle => clearTimeout(handle))
-          let pending
-          let tries = 0
-          const attempt = () => {
-            pending = undefined
-            const sessionId = ctx.sidebarRight.mounted.getSnapshot()
-            if (sessionId === undefined) return
-            const tabs = ctx.sidebarRight.openTabs.getSnapshot()
-            if (tabs.some(openTab => openTab.sessionId === sessionId && openTab.kind === TAB_KIND)) return
-            try {
-              ctx.sidebarRight.openTab(TAB_KIND)
-            } catch (_noSurfaceYet) {
-              // The seat mints and adopts this Session's surface in the render that
-              // follows this notification; try a few frames before giving up.
-              tries += 1
-              if (tries < 20) pending = later(attempt)
+          let migrated = true
+          try {
+            migrated = globalThis.localStorage?.getItem(MIGRATED_KEY) === '1'
+          } catch (_noStorage) { migrated = true }
+          if (migrated) return undefined
+          const drop = () => {
+            for (const tab of ctx.sidebarRight.openTabs.getSnapshot()) {
+              if (tab.kind !== TAB_KIND) continue
+              try {
+                ctx.sidebarRight.closeIn(tab.sessionId, tab.tabId)
+              } catch (error) {
+                console.warn('page-annotator: could not close a legacy tab', error)
+              }
             }
+            try { globalThis.localStorage?.setItem(MIGRATED_KEY, '1') } catch (_noStorage) {}
           }
-          const open = () => {
-            if (pending !== undefined) cancel(pending)
-            pending = undefined
-            tries = 0
-            attempt()
-          }
-          const unsubscribe = ctx.sidebarRight.mounted.subscribe(open)
-          open()
-          return () => {
-            unsubscribe()
-            if (pending !== undefined) cancel(pending)
-            pending = undefined
-          }
-        }, 'page-annotator: follow sessions')
+          const timer = window.setTimeout(drop, 800)
+          return () => { window.clearTimeout(timer) }
+        }, 'page-annotator: drop legacy tabs')
+        // Nothing follows the on-screen Session: the tab appears only when the
+        // reader opens it from the Start guide, and it never reads a page by itself.
         // Registered last so it disposes first: close only this plugin's own tabs,
         // while their body and title registrations are still live.
         ctx.effect(() => () => {
