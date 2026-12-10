@@ -2,11 +2,11 @@
 
 DSH 客户端插件。在对话里点一个 HTML / Markdown / 文本文件，右侧栏用「页面批注」打开它：HTML 原样渲染，md 与 txt 按原文显示（便于精确引用原句）。选中文字写批注，点「发送到当前对话」时整组批注作为一条消息发回会话，Agent 据此改稿。
 
-仓库地址：<https://github.com/bbzhi177/dsh-page-annotator>
+仓库地址：<https://github.com/findsomeeggs/dsh-page-annotator>
 
 ## 安装
 
-1. 从 [Releases](https://github.com/bbzhi177/dsh-page-annotator/releases) 下载最新的 `.tgz`（或克隆本仓库），解开到本机。
+1. 从 [Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases) 下载最新的 `.tgz`（或克隆本仓库），解开到本机。
 2. 打开 DSH → **插件（Plugins）** 页 → **添加插件 / Add plugin** → 选择解压出的目录。
 3. 重启 DSH（客户端插件需要重新加载）。
 
