@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Page annotator",
-    "description": "Renders any workspace HTML file in the session right sidebar, lets you select a passage and write an annotation, accumulates the passage and the annotation as a list, and sends the whole group as one message into the current conversation. Annotations stay in the page and never write back to the file."
+    "description": "Edit rendered text in place without disturbing layout or styles, annotate passages, then save the file and send notes to the conversation."
   }
 }
