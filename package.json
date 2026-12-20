@@ -1,16 +1,16 @@
 {
   "name": "dsh-page-annotator",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "Preview, rewrite and annotate workspace HTML, Markdown, and text files in one sidebar tab.",
   "type": "module",
   "license": "MIT",
-  "icon": "./icon.svg",
+  "icon": "./icon.png",
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.svg"
+    "./icon": "./icon.png"
   },
   "files": [
     "index.js",
@@ -18,9 +18,22 @@
     "cordis.patch.yml",
     "locale/*.json",
     "README.md",
-    "icon.svg",
+    "README.en.md",
+    "icon.png",
     "LICENSE"
   ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/findsomeeggs/dsh-page-annotator.git"
+  },
+  "homepage": "https://github.com/findsomeeggs/dsh-page-annotator#readme",
+  "bugs": {
+    "url": "https://github.com/findsomeeggs/dsh-page-annotator/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "keywords": [
     "dsh",
     "deepseek-harness",

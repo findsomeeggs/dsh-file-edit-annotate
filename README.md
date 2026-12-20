@@ -1,15 +1,36 @@
 # 文件编辑批注器
 
-[English](README.en.md) · [下载安装包](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
+[English](README.en.md) · [npm](https://www.npmjs.com/package/dsh-page-annotator) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
 
-在 DeepSeek Harness（DSH Web）里点开工作区文件，不用复制路径，就能在同一个标签页预览、改字和批注。改好的内容可以保存回原文件，批注可以一起发回当前对话，让 AI 接着改。
+一款用于 DeepSeek Harness（DSH Web）的文档审阅与编辑插件。
+
+平时让 AI 生成 HTML 页面、Markdown 文稿或文本文件后，如果想顺手改几处措辞，或者挑出几段让 AI 继续修改，往往要在预览页、文件编辑器和对话框之间反复切换，还要手动复制原句和文件路径；遇到带样式的 HTML 文件，直接翻源码也很容易把标签改乱。
+
+装上这个插件后，在对话里直接点开工作区文件，右侧会在同一个标签页里完成整套审稿流程：
+
+- **看原文并直接改字**：HTML 按实际页面效果渲染，单击页面里的文字即可在侧栏卡片中修改并应用，只替换对应文字本身，保留原有标签、样式和排版；需要调整结构或编辑 Markdown、纯文本时，也可以随时切到「编辑源码」。
+- **划选文字写批注**：在预览或源码里选中任意句子即可添加批注，攒成批注列表。宽屏下原文与批注左右分栏、独立滚动，点批注里的原句可以跳回正文对应位置；窄屏自动切回上下布局。
+- **安全保存并回传对话**：改好的内容可直接保存回原文件（若文件在外部被改过会拒绝覆盖，防止丢稿）；点「发送到当前对话」，插件会把文件路径和所有批注连同原句整理成一条消息发回对话，让 AI 基于最新文件接着改。
 
 ## 安装与升级
 
-1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) 下载 `dsh-page-annotator-<版本>.tgz` 附件，不用下载 GitHub 自动生成的 Source code 包。
-2. 在运行 DSH 的机器上解压，例如 `tar -xzf dsh-page-annotator-1.7.0.tgz`。如果用浏览器远程连接 DSH，请把包放到运行 DSH 的那台机器上。
-3. 在 DSH 的「插件 → 添加插件」选择解压后含 `package.json` 的目录（通常叫 `package`）。如果旧版与新版不能同时安装，先移除同名旧包；如果旧版是另一个本地副本，先停用它。保存未提交的改字和批注后再升级。
-4. 刷新 Web 页面；若插件管理器提示需要重启，按提示操作。切换会话不会主动打开文件。
+### 方式一：通过 npm 安装（默认推荐）
+
+不需要手动运行 `npm install`，DSH 会直接按包名拉取并支持在插件管理器里升级：
+
+1. 在 DSH 的「插件 → 添加插件」中输入包名 `dsh-page-annotator` 并安装。
+2. 刷新 Web 页面；若插件管理器提示需要重启，按提示操作。切换会话不会主动打开文件。
+3. **升级**：以后有新版时，直接在 DSH 插件管理器里选择版本更新。升级前请先保存未提交的改字和批注。
+
+> **从旧版（本地目录安装）迁移**：DSH 不会把本地目录安装自动认成 npm 来源。第一次改用 npm 安装前，请先移除同名旧包或停用旧本地副本，再按包名 `dsh-page-annotator` 重新安装；之后即可在插件管理器里直接升级。
+
+### 方式二：离线 / GitHub Release 安装（备用）
+
+如果运行 DSH 的机器无法访问 npm 注册表：
+
+1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) 下载 `dsh-page-annotator-<版本>.tgz` 附件（不要下载 GitHub 自动生成的 Source code 包）。
+2. 在运行 DSH 的机器上解压，例如 `tar -xzf dsh-page-annotator-1.7.0.tgz`。若通过浏览器远程连接 DSH，请把包放到运行 DSH 的主机上。
+3. 在 DSH 的「插件 → 添加插件」中选择解压后含 `package.json` 的目录（通常叫 `package`），再按提示刷新或重启。
 
 ## 怎么用
 
@@ -24,8 +45,8 @@
 - 保存只针对当前会话工作区内的现有文件，并遵循会话的文件写入权限。若文件已被外部修改，保存会拒绝覆盖；请先复制草稿，再重新读取文件。
 - 找不到改字卡片？先确认打开的是可编辑的 HTML 预览，再单击文字。无法安全对应源码的文字请用「编辑源码」修改。
 
-## 需要 npm 吗？
+## 说明
 
-**不需要。** GitHub 附件是用 `npm pack` 打出的安装包，但下载和解压不需要 npm，也不用对插件运行 `npm install`。插件由 DSH 加载，不能靠 `npm install -g` 独立运行。目前该包未发布到 npm 注册表。若以后发布，主要好处是支持按包名和版本分发、便于自动化安装和升级，功能本身不变。
+本插件由 DSH 加载，不需要手动执行 `npm install`，也不能靠 `npm install -g` 脱离 DSH 独立运行。
 
 [MIT 许可证](LICENSE)
