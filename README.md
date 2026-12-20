@@ -1,6 +1,6 @@
 # 文件编辑批注器
 
-[English](README.en.md) · [npm](https://www.npmjs.com/package/dsh-page-annotator) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
+[English](README.en.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
 
 一款用于 DeepSeek Harness（DSH Web）的文档审阅与编辑插件。
 
@@ -18,18 +18,18 @@
 
 不需要手动运行 `npm install`，DSH 会直接按包名拉取并支持在插件管理器里升级：
 
-1. 在 DSH 的「插件 → 添加插件」中输入包名 `dsh-page-annotator` 并安装。
+1. 在 DSH 的「插件 → 添加插件」中输入包名 `dsh-file-edit-annotate` 并安装。
 2. 刷新 Web 页面；若插件管理器提示需要重启，按提示操作。切换会话不会主动打开文件。
 3. **升级**：以后有新版时，直接在 DSH 插件管理器里选择版本更新。升级前请先保存未提交的改字和批注。
 
-> **从旧版（本地目录安装）迁移**：DSH 不会把本地目录安装自动认成 npm 来源。第一次改用 npm 安装前，请先移除同名旧包或停用旧本地副本，再按包名 `dsh-page-annotator` 重新安装；之后即可在插件管理器里直接升级。
+> **从旧版（本地目录安装）迁移**：DSH 不会把本地目录安装自动认成 npm 来源。第一次改用 npm 安装前，请先移除同名旧包或停用旧本地副本，再按包名 `dsh-file-edit-annotate` 重新安装；之后即可在插件管理器里直接升级。
 
 ### 方式二：离线 / GitHub Release 安装（备用）
 
 如果运行 DSH 的机器无法访问 npm 注册表：
 
-1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) 下载 `dsh-page-annotator-<版本>.tgz` 附件（不要下载 GitHub 自动生成的 Source code 包）。
-2. 在运行 DSH 的机器上解压，例如 `tar -xzf dsh-page-annotator-1.7.0.tgz`。若通过浏览器远程连接 DSH，请把包放到运行 DSH 的主机上。
+1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) 下载 `dsh-file-edit-annotate-<版本>.tgz` 附件（不要下载 GitHub 自动生成的 Source code 包）。
+2. 在运行 DSH 的机器上解压，例如 `tar -xzf dsh-file-edit-annotate-1.7.0.tgz`。若通过浏览器远程连接 DSH，请把包放到运行 DSH 的主机上。
 3. 在 DSH 的「插件 → 添加插件」中选择解压后含 `package.json` 的目录（通常叫 `package`），再按提示刷新或重启。
 
 ## 怎么用

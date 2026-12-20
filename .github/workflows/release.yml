@@ -35,5 +35,5 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          files: dsh-page-annotator-*.tgz
+          files: dsh-file-edit-annotate-*.tgz
           generate_release_notes: true

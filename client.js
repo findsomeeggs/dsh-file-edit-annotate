@@ -13,7 +13,7 @@
  * page is read until the reader presses "Read".
  */
 window.__ModuleLoader__.load({
-  id: "dsh-page-annotator",
+  id: "dsh-file-edit-annotate",
   factory(require) {
     const React = require('react')
     const { defineStore } = require('@deepseek-ai/dsh-client-store')
@@ -21,7 +21,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
 
     /** This package's reserved name. */
-    const PKG = "dsh-page-annotator"
+    const PKG = "dsh-file-edit-annotate"
     /** This plugin's copy namespace. */
     const NS = 'pageAnnotator'
     /** The tab type's kind; this plugin owns it. */

@@ -1,6 +1,6 @@
 {
-  "name": "dsh-page-annotator",
-  "version": "1.7.1",
+  "name": "dsh-file-edit-annotate",
+  "version": "1.7.2",
   "description": "Preview, rewrite and annotate workspace HTML, Markdown, and text files in one sidebar tab.",
   "type": "module",
   "license": "MIT",

@@ -1,6 +1,6 @@
 # File Editor and Annotator
 
-[简体中文](README.md) · [npm](https://www.npmjs.com/package/dsh-page-annotator) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
+[简体中文](README.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
 
 A document review and editing plugin for DeepSeek Harness (DSH Web).
 
@@ -18,18 +18,18 @@ With this plugin, clicking a workspace file reference in the conversation opens 
 
 You do not need to run `npm install` manually. DSH fetches the package by name and supports in-place version upgrades in the plugin manager:
 
-1. In DSH, go to **Plugins → Add plugin**, enter `dsh-page-annotator`, and install it.
+1. In DSH, go to **Plugins → Add plugin**, enter `dsh-file-edit-annotate`, and install it.
 2. Refresh DSH Web. If the plugin manager requests a restart, follow that prompt. Switching conversations does not automatically open files.
 3. **Upgrade:** when a newer version is released, select the new version directly in the DSH plugin manager. Save and send pending edits and annotations before upgrading.
 
-> **Migrating from a local directory install:** DSH does not automatically convert a local-directory install to an npm source. Remove the old same-named bundle or disable any older local copy once, then install `dsh-page-annotator` by package name. Future upgrades can be done directly in the plugin manager.
+> **Migrating from a local directory install:** DSH does not automatically convert a local-directory install to an npm source. Remove the old same-named bundle or disable any older local copy once, then install `dsh-file-edit-annotate` by package name. Future upgrades can be done directly in the plugin manager.
 
 ### Option 2: Offline / GitHub Release install (fallback)
 
 If the machine running DSH cannot reach the npm registry:
 
-1. Download the `dsh-page-annotator-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) (not GitHub’s automatically generated source archive).
-2. Extract the archive on the machine running DSH, for example with `tar -xzf dsh-page-annotator-1.7.0.tgz`. If you access DSH remotely, place the archive on the host running DSH.
+1. Download the `dsh-file-edit-annotate-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) (not GitHub’s automatically generated source archive).
+2. Extract the archive on the machine running DSH, for example with `tar -xzf dsh-file-edit-annotate-1.7.0.tgz`. If you access DSH remotely, place the archive on the host running DSH.
 3. In DSH, go to **Plugins → Add plugin** and select the extracted directory containing `package.json` (usually `package`), then refresh or restart as prompted.
 
 ## Use it
