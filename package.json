@@ -1,6 +1,6 @@
 {
   "name": "dsh-file-edit-annotate",
-  "version": "1.7.2",
+  "version": "1.7.3",
   "description": "Preview, rewrite and annotate workspace HTML, Markdown, and text files in one sidebar tab.",
   "type": "module",
   "license": "MIT",
@@ -24,11 +24,11 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/findsomeeggs/dsh-page-annotator.git"
+    "url": "git+https://github.com/findsomeeggs/dsh-file-edit-annotate.git"
   },
-  "homepage": "https://github.com/findsomeeggs/dsh-page-annotator#readme",
+  "homepage": "https://github.com/findsomeeggs/dsh-file-edit-annotate#readme",
   "bugs": {
-    "url": "https://github.com/findsomeeggs/dsh-page-annotator/issues"
+    "url": "https://github.com/findsomeeggs/dsh-file-edit-annotate/issues"
   },
   "publishConfig": {
     "access": "public",

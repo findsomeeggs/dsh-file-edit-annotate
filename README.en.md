@@ -1,6 +1,6 @@
 # File Editor and Annotator
 
-[简体中文](README.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
+[简体中文](README.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest)
 
 A document review and editing plugin for DeepSeek Harness (DSH Web).
 
@@ -28,7 +28,7 @@ You do not need to run `npm install` manually. DSH fetches the package by name a
 
 If the machine running DSH cannot reach the npm registry:
 
-1. Download the `dsh-file-edit-annotate-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) (not GitHub’s automatically generated source archive).
+1. Download the `dsh-file-edit-annotate-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest) (not GitHub’s automatically generated source archive).
 2. Extract the archive on the machine running DSH, for example with `tar -xzf dsh-file-edit-annotate-1.7.0.tgz`. If you access DSH remotely, place the archive on the host running DSH.
 3. In DSH, go to **Plugins → Add plugin** and select the extracted directory containing `package.json` (usually `package`), then refresh or restart as prompted.
 

@@ -1,6 +1,6 @@
 # 文件编辑批注器
 
-[English](README.en.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest)
+[English](README.en.md) · [npm](https://www.npmjs.com/package/dsh-file-edit-annotate) · [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest)
 
 一款用于 DeepSeek Harness（DSH Web）的文档审阅与编辑插件。
 
@@ -28,7 +28,7 @@
 
 如果运行 DSH 的机器无法访问 npm 注册表：
 
-1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-page-annotator/releases/latest) 下载 `dsh-file-edit-annotate-<版本>.tgz` 附件（不要下载 GitHub 自动生成的 Source code 包）。
+1. 在 [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest) 下载 `dsh-file-edit-annotate-<版本>.tgz` 附件（不要下载 GitHub 自动生成的 Source code 包）。
 2. 在运行 DSH 的机器上解压，例如 `tar -xzf dsh-file-edit-annotate-1.7.0.tgz`。若通过浏览器远程连接 DSH，请把包放到运行 DSH 的主机上。
 3. 在 DSH 的「插件 → 添加插件」中选择解压后含 `package.json` 的目录（通常叫 `package`），再按提示刷新或重启。
 
