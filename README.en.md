@@ -8,29 +8,29 @@ When an AI generates an HTML page, Markdown draft, or plain-text file, reviewing
 
 With this plugin, clicking a workspace file reference in the conversation opens it in a single right-sidebar tab where you can finish the whole review loop in one place:
 
-- **Preview and edit text in place:** HTML files render as pages. Click any passage to rewrite it in the side card and apply the change without touching surrounding tags, styles, or layout. Switch to **Edit source** whenever you need to change markup structure or edit Markdown and plain-text files directly.
+- **Preview and edit text in place:** Click supported text in HTML or Markdown previews to open a rewrite card. Markdown supports mappable table cells and inline formatting, including nested emphasis in links. Source editing offers a live Markdown preview.
 - **Select text to annotate:** highlight any passage to add a comment to the annotation list. On wide screens, the document and annotations sit side by side with independent scrolling, and clicking a quote jumps back to its matching spot in the document. Narrow screens stack vertically to keep reading width comfortable.
 - **Save safely and send back to chat:** save your edits directly to the original workspace file (with conflict protection so external changes are never silently overwritten), then send the file path and all collected quotes and comments back to the current conversation in one message so the AI can continue revising from the latest file.
 
 ## Install or upgrade
 
-### Option 1: Install from npm (recommended)
+### Install from npm (recommended)
 
-You do not need to run `npm install` manually. DSH fetches the package by name and supports in-place version upgrades in the plugin manager:
+- **Ask the AI in DSH:** If the current conversation has a plugin-management tool, ask: “Use the DSH plugin manager to install and enable `dsh-file-edit-annotate` from the official npm registry, then verify the installed version.” No browser interaction is required. If the tool or permission is unavailable, install manually.
+- **Install manually:** In DSH, open **Plugins → Add plugin**, enter `dsh-file-edit-annotate`, and install. Refresh or restart if prompted.
+- **Upgrade:** A package-name install lets you check and select newer versions in the plugin manager. Save your edits and send pending annotations before upgrading. If migrating from a local directory, remove an old installation under the same name or disable an older copy under a different name before installing by package name.
 
-1. In DSH, go to **Plugins → Add plugin**, enter `dsh-file-edit-annotate`, and install it.
-2. Refresh DSH Web. If the plugin manager requests a restart, follow that prompt. Switching conversations does not automatically open files.
-3. **Upgrade:** when a newer version is released, select the new version directly in the DSH plugin manager. Save and send pending edits and annotations before upgrading.
+### Download a package (fallback)
 
-> **Migrating from a local directory install:** DSH does not automatically convert a local-directory install to an npm source. Remove the old same-named bundle or disable any older local copy once, then install `dsh-file-edit-annotate` by package name. Future upgrades can be done directly in the plugin manager.
+With terminal access only, download the package first:
 
-### Option 2: Offline / GitHub Release install (fallback)
+```bash
+npm pack dsh-file-edit-annotate@latest --registry=https://registry.npmjs.org/
+```
 
-If the machine running DSH cannot reach the npm registry:
+If npm is unreachable, download the `dsh-file-edit-annotate-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest), rather than GitHub’s generated source archive.
 
-1. Download the `dsh-file-edit-annotate-<version>.tgz` asset from [GitHub Releases](https://github.com/findsomeeggs/dsh-file-edit-annotate/releases/latest) (not GitHub’s automatically generated source archive).
-2. Extract the archive on the machine running DSH, for example with `tar -xzf dsh-file-edit-annotate-1.8.0.tgz`. If you access DSH remotely, place the archive on the host running DSH.
-3. In DSH, go to **Plugins → Add plugin** and select the extracted directory containing `package.json` (usually `package`), then refresh or restart as prompted.
+Downloading does not install or enable the plugin. Extract the archive on the DSH host, then select the directory containing `package.json` (usually `package`) under **Plugins → Add plugin**. This is a local-directory install and does not support registry-based update checks.
 
 ## Use it
 
@@ -38,12 +38,13 @@ If the machine running DSH cannot reach the npm registry:
 - **Edit:** Click mappable text in HTML or Markdown previews to rewrite it in the side card, including Markdown table cells and supported inline formatting. Markdown source editing shows a live preview and saves the original format.
 - **Annotate and locate:** select text and add a note. Click a quote in the annotation list to jump to a unique match in the preview. Changed or duplicate passages are not guessed. Wide panes scroll independently side by side; narrow panes stack vertically.
 - **Save and send:** applying a rewrite updates the draft, not the file on disk. Save to the original file explicitly, then send the file location and annotations back to the current conversation. Notes are not written into the file. Save and send before closing the tab or refreshing.
+- **Refresh the file:** Use the file refresh button to reread it from disk. When the content has changed, sent annotations are cleared from the panel and unsent annotations are kept. Refresh does not overwrite unsaved edits.
 
 ## Supported files and troubleshooting
 
 - Supports UTF-8 `.html`, `.htm`, `.md`, `.markdown`, `.txt`, `.text`, and `.log`. Plain text is shown verbatim.
 - Saving is limited to existing files in the current session’s workspace and respects its filesystem permissions. If the file changed on disk, the plugin refuses to overwrite it. Copy your draft before reloading.
-- If the rewrite card does not appear, make sure the HTML preview is editable and click the text itself. Use **Edit source** when text cannot be safely mapped to the source.
+- No rewrite card? In HTML, turn on **Annotate and edit** first. In Markdown, click mappable text directly. If a passage cannot be mapped safely, use **Edit source** if the file is writable.
 
 ## Note
 
