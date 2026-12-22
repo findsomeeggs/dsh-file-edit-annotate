@@ -1,6 +1,6 @@
 {
   "name": "dsh-file-edit-annotate",
-  "version": "1.7.3",
+  "version": "1.8.0",
   "description": "Preview, rewrite and annotate workspace HTML, Markdown, and text files in one sidebar tab.",
   "type": "module",
   "license": "MIT",
@@ -20,7 +20,8 @@
     "README.md",
     "README.en.md",
     "icon.png",
-    "LICENSE"
+    "LICENSE",
+    "LICENSE.markdown-it"
   ],
   "repository": {
     "type": "git",
