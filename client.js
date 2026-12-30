@@ -175,6 +175,14 @@ window.__ModuleLoader__.load({
       return { ok: true, source: candidate }
     }
 
+    function restorePreviewScroll(doc, snapshot, loaded) {
+      if (!loaded || !snapshot || snapshot.doc === doc || doc.URL !== 'about:srcdoc') return false
+      const scroller = doc.scrollingElement ?? doc.documentElement
+      if (!scroller) return false
+      scroller.scrollTo({ top: snapshot.top, left: snapshot.left, behavior: 'instant' })
+      return true
+    }
+
     function markdownDocument(text) {
       return '<!doctype html><meta charset="utf-8">'
         + `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">`
@@ -278,6 +286,8 @@ window.__ModuleLoader__.load({
       'edit.sentFile': "我已直接修改并保存文件：{path}。请以磁盘上的最新内容为准。",
       'edit.visualHint': "点页面里的文字，右栏出现改写卡片；页面只做浅底标记，不遮字。",
       'edit.annotationMode': '批注编辑',
+      'project.star': '星标项目',
+      'project.starHint': '好像还挺好用？来GitHub加个星吧~',
       'edit.annotationDiscard': '放弃尚未添加的批注或尚未应用的改写？',
       'edit.cardTitle': "改这段文字",
       'edit.cardPending': "这张卡片还没应用，先应用或取消，再改别的段落。",
@@ -341,6 +351,8 @@ window.__ModuleLoader__.load({
       'edit.sentFile': "I saved edits directly to {path}. Use the current file contents.",
       'edit.visualHint': "Tap text to open a rewriting card in this pane; the page itself only gets a light mark.",
       'edit.annotationMode': 'Annotate and edit',
+      'project.star': 'Star the project',
+      'project.starHint': 'Finding it useful? Give it a star on GitHub!',
       'edit.annotationDiscard': 'Discard the unapplied rewrite or unfinished annotation?',
       'edit.cardTitle': "Rewrite this passage",
       'edit.cardPending': "Apply or cancel this card before picking another passage.",
@@ -411,6 +423,8 @@ window.__ModuleLoader__.load({
 }
 .pa-preview { position: relative; flex: 1 1 0; min-height: 180px; overflow: hidden; background: var(--dsw-alias-bg-layer-1); }
 .pa-editbar { align-items: center; flex-wrap: wrap; font-size: 12px; }
+.pa-star-link { display: inline-flex; align-items: center; gap: 4px; height: 26px; box-sizing: border-box; padding: 0 7px; border: 1px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); color: var(--dsw-alias-brand-primary); white-space: nowrap; text-decoration: none; }
+.pa-star-link:hover, .pa-star-link:focus-visible { border-color: currentColor; }
 .pa-preview.pa-md-edit { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); }
 @media (max-width: 720px) { .pa-preview.pa-md-edit { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) minmax(0,1fr); } }
 .pa-md-edit .pa-frame { background:Canvas; }
@@ -1190,19 +1204,14 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
         doc.addEventListener('selectionchange', onSelectionChange)
         doc.addEventListener('click', onClick, true)
         doc.addEventListener('click', onEditClick, true)
-        const restore = scrollRef.current
-        if (restore > 0) {
-          scrollRef.current = 0
-          try {
-            doc.documentElement.scrollTop = restore
-            if (doc.body !== null) doc.body.scrollTop = restore
-          } catch (_noScroll) {}
-        }
          attachedDocRef.current = doc
          if (frame === frameRef.current) {
            const { runs, revisions, notes } = tracesRef.current
            commentRanges = showTraces(doc, runs, revisions, notes) ?? []
          }
+         // Polling can attach to the outgoing document before srcDoc navigates.
+         const restore = scrollRef.current
+         if (restorePreviewScroll(doc, restore, force)) scrollRef.current = 0
          detachRef.current = () => {
           if (settle !== 0) window.clearTimeout(settle)
           settle = 0
@@ -1289,7 +1298,9 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
         }
         const frame = frameRef.current
         const doc = frame === null || frame === undefined ? null : frame.contentDocument
-        scrollRef.current = doc === null ? 0 : (doc.documentElement.scrollTop || doc.body.scrollTop || 0)
+         const scroller = doc?.scrollingElement ?? doc?.documentElement
+         scrollRef.current = scroller && result.source !== draftSource
+           ? { doc, top: scroller.scrollTop, left: scroller.scrollLeft } : 0
         actions.patched(tab.id, result.source, { index: textEdit.index, before: textEdit.original, after: textEdit.text })
         setTextEdit(undefined)
       }
@@ -1404,8 +1415,13 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
         view.status === 'ready' && (view.editable || isHtmlPath(view.path ?? '')) && h('div', { className: 'pa-bar pa-editbar' },
           isHtmlPath(view.path ?? '') && h('label', null,
             h('input', { type: 'checkbox', role: 'switch', checked: annotationMode, disabled: editing || saving || sending, onChange: toggleAnnotationMode }),
-            ' ', t('edit.annotationMode')),
-          view.editable && h('button', { type: 'button', className: 'pa-btn', disabled: saving || sending || (!editing && dirty), onClick: toggleEdit },
+             ' ', t('edit.annotationMode')),
+           h('a', {
+             className: 'pa-star-link', href: 'https://github.com/findsomeeggs/dsh-file-edit-annotate',
+             target: '_blank', rel: 'noopener noreferrer', title: t('project.starHint'),
+           }, h('svg', { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinejoin: 'round', 'aria-hidden': 'true' },
+             h('path', { d: 'm12 3 2.75 5.57 6.15.89-4.45 4.34 1.05 6.13L12 17.04l-5.5 2.89 1.05-6.13L3.1 9.46l6.15-.89L12 3z' })), t('project.star')),
+           view.editable && h('button', { type: 'button', className: 'pa-btn', disabled: saving || sending || (!editing && dirty), onClick: toggleEdit },
             t(editing ? 'edit.preview' : 'edit.open')),
           editing && h('button', { type: 'button', className: 'pa-btn', disabled: saving || sending, onClick: selectEditorQuote }, t('edit.annotate')),
           dirty && h('button', { type: 'button', className: 'pa-btn pa-btn-primary', disabled: saving || sending, onClick: save },
@@ -1561,9 +1577,14 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
      */
     function createFace(ctx, sessionId) {
       return {
-        readSource: (signal, path, explicitSessionId) => ctx.remote.workspaceFiles.readBytes(
-          typeof explicitSessionId === 'string' ? explicitSessionId : sessionId, path, {}, signal,
-        ).then((result) => {
+        readSource: async (signal, path, explicitSessionId) => {
+          const scope = typeof explicitSessionId === 'string' ? explicitSessionId : sessionId
+          const files = ctx.remote.workspaceFiles
+          let result = await files.readBytes(scope, { path }, {}, signal)
+          // DSH 0.3 takes a path string; 0.4 takes a location object.
+          if (!result.ok && !signal?.aborted && ['gateway/arguments-invalid', 'gateway/input-invalid'].includes(result.error.code)) {
+            result = await files.readBytes(scope, path, {}, signal)
+          }
           if (!result.ok) return { ok: false, failure: result.error.message }
           try {
             const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(result.value.data)
@@ -1574,7 +1595,7 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
           } catch (_decodeFailure) {
             return { ok: false, failure: 'not-utf8' }
           }
-        }),
+        },
         saveSource: (path, version, text, signal) => ctx.connection.rpc.call(
           '/api', 'dsh-page-annotator-edit/save', { sessionId, path, version, text }, signal,
         ),
@@ -1662,7 +1683,7 @@ span[data-pa-mark] { background: rgba(15, 23, 42, 0.06); box-shadow: inset 0 -1p
           }
         }, 'page-annotator: close own tabs')
       },
-       internals: { scanTextRuns, replaceRun, verifiedRunIndex, decodeEntities, escapeText, htmlForSource, markdownParts, replaceMarkdownRun },
+       internals: { scanTextRuns, replaceRun, verifiedRunIndex, decodeEntities, escapeText, htmlForSource, markdownParts, replaceMarkdownRun, restorePreviewScroll },
     }
   },
 })

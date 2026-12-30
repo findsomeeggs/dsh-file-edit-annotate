@@ -57,6 +57,22 @@ test('the file opened from the conversation supplies source bytes and a guarded 
   assert.equal(calls[0][2].text, '新文')
 })
 
+test('file reads support the legacy path on argument rejection, but never retry access denials', async () => {
+  const calls = []
+  const { body } = setup({ remote: { workspaceFiles: { readBytes: async (_scope, location) => {
+    calls.push(location)
+    if (location.path === '/denied.md') return { ok: false, error: { code: 'gateway/forbidden', message: 'denied' } }
+    if (typeof location !== 'string') return { ok: false, error: { code: 'gateway/input-invalid' } }
+    return { ok: true, value: { data: Buffer.from('# Readable'), version: 'v1' } }
+  } } } })
+  const read = body.inject('current').readSource
+  const signal = new AbortController().signal
+  assert.equal((await read(signal, '/legacy.md')).text, '# Readable')
+  assert.equal((await read(signal, '/denied.md')).failure, 'denied')
+  assert.deepEqual(calls.map(value => typeof value === 'string' ? value : value.path), ['/legacy.md', '/legacy.md', '/denied.md'])
+  assert.deepEqual(calls.map(value => typeof value), ['object', 'string', 'object'])
+})
+
 // --- visual in-page text editing: source mapping -----------------------------
 
 test('scan finds text runs in document order and skips script, style and comments', () => {
@@ -151,6 +167,18 @@ test('the tab body renders a ready HTML file with its visual-edit toolbar', () =
     flat.push(node); (node.children ?? []).forEach(walk)
   }
   walk(tree)
+  const toolbar = flat.find(node => node.props?.className === 'pa-bar pa-editbar')
+  const switchIndex = toolbar.children.findIndex(node => node?.type === 'label' && node.children.some(child => child?.props?.role === 'switch'))
+  assert.ok(switchIndex >= 0)
+  const star = toolbar.children[switchIndex + 1]
+  assert.equal(star.type, 'a')
+  assert.equal(star.props.href, 'https://github.com/findsomeeggs/dsh-file-edit-annotate')
+  assert.equal(star.props.target, '_blank')
+  assert.equal(star.props.rel, 'noopener noreferrer')
+  assert.equal(star.props.title, 'project.starHint')
+  assert.equal(star.children[0].type, 'svg')
+  assert.equal(star.children[0].props.fill, 'none')
+  assert.equal(star.children[1], 'project.star')
   assert.ok(flat.some(node => node.type === 'p' && node.props.className === 'pa-notice'), 'shows the visual-edit hint')
   assert.ok(flat.some(node => node.type === 'textarea' && node.props.className === 'pa-editor') === false, 'preview mode hides the source editor')
   for (const suffix of ['md', 'markdown', 'html', 'htm', 'txt', 'text', 'log']) {
@@ -318,4 +346,19 @@ test('refresh clears sent notes on changed content, but preserves unsent notes',
   read('second')
   assert.equal(state.byTab.tab.sentAnnotations.length, 0)
   assert.equal(state.byTab.tab.annotations[0].comment, 'pending')
+})
+
+test('preview scroll is restored only after the replacement srcdoc loads', () => {
+  const { restorePreviewScroll } = setup().body.internals
+  const calls = []
+  const scroller = { scrollTo: value => calls.push([value.top, value.left, value.behavior]) }
+  const outgoing = { URL: 'about:srcdoc', scrollingElement: scroller }
+  const incoming = { URL: 'about:srcdoc', scrollingElement: scroller }
+  const snapshot = { doc: outgoing, top: 2400, left: 80 }
+  assert.equal(restorePreviewScroll(outgoing, snapshot, true), false)
+  assert.equal(restorePreviewScroll(incoming, snapshot, false), false)
+  assert.equal(restorePreviewScroll({ URL: 'about:blank' }, snapshot, true), false)
+  assert.deepEqual(calls, [])
+  assert.equal(restorePreviewScroll(incoming, snapshot, true), true)
+  assert.deepEqual(calls, [[2400, 80, 'instant']])
 })
